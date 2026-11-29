@@ -400,10 +400,10 @@
 	\subsection{Thoát chương trình}
 	Khi người dùng gõ \code{/quit}, chương trình dừng theo thứ tự:
 	\begin{enumerate}
-		\item đặt cờ dừng cho các vòng lặp nền,
-		\item hủy mọi lượt truyền tệp đang chạy, đóng socket để đánh thức luồng đang chờ, chờ chúng dọn tệp tạm,
-		\item gửi khung \code{BYE} tới mọi phiên chat rồi đóng socket,
-		\item dừng \code{UDPBroadcaster}, \code{UDPListener} và \code{TCPServer}.
+		\item Đặt cờ dừng cho các vòng lặp nền,
+		\item Hủy mọi lượt truyền tệp đang chạy, đóng socket để đánh thức luồng đang chờ, chờ chúng dọn tệp tạm,
+		\item Gửi khung \code{BYE} tới mọi phiên chat rồi đóng socket,
+		\item Dừng \code{UDPBroadcaster}, \code{UDPListener} và \code{TCPServer}.
 	\end{enumerate}
 	
 	% ------------------------------------------------------------------------------
