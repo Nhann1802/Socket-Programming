@@ -4,6 +4,7 @@ import sys
 from typing import Callable, Optional
 from config import DEFAULT_UDP_PORT, get_local_ip
 from network.protocol import parse_hello
+from network.udp_broadcast import get_broadcast_interfaces
 
 
 class UDPListener:
@@ -32,6 +33,9 @@ class UDPListener:
         self._local_ips = {"127.0.0.1"}
         try:
             self._local_ips.add(get_local_ip())
+            for ip, _ in get_broadcast_interfaces():
+                if ip and ip != "0.0.0.0":
+                    self._local_ips.add(ip)
             for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
                 if info[4][0]:
                     self._local_ips.add(info[4][0])
