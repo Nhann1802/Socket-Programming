@@ -58,7 +58,7 @@ Vì mỗi máy tính có địa chỉ IP riêng biệt nên có thể chạy l�
 2. **Mở phòng chat:** `/chat <tên | port | số_thứ_tự>` (Ví dụ: `/chat Duc`, `/chat 5002` hoặc `/chat 1`)
 3. **Nhắn tin:** Gõ nội dung tin nhắn và nhấn Enter.
 4. **Gửi file:** `/send <đường_dẫn_tệp>` (Ví dụ: `/send README.md`). Tệp nhận sẽ được lưu tự động tại `downloads/`.
-5. **Rời phòng chat hiện tại:** `/leave` (tin nhắn đến sau đó sẽ lưu vào danh sách Chưa đọc).
+5. **Đóng cuộc trò chuyện hiện tại:** `/leave` (gửi khung `BYE` và đóng kết nối chat đang mở).
 6. **Thoát chương trình:** `/quit` (hủy lượt truyền đang chạy nếu có, dọn file tạm rồi thoát).
 
 ---
@@ -72,3 +72,16 @@ Vì mỗi máy tính có địa chỉ IP riêng biệt nên có thể chạy l�
 - Nếu không cài đặt `prompt_toolkit`, ứng dụng vẫn truyền tệp bình thường và in thông báo hoàn tất cuối cùng.
 
 ---
+
+# Kiểm thử (Testing)
+
+*(Nếu thử nhiều tiến trình trên cùng một máy mà không có LAN/Wi-Fi nội bộ, thêm `--broadcast-ip 127.255.255.255` vào lệnh chạy).*
+
+### Kịch bản 1: Khám phá peer, gõ phím khi nhận tin & đếm tin chưa đọc
+1. Mở 3 terminal chạy `Nhan` (`--tcp-port 5001`), `Duc` (`--tcp-port 5002`), `Huan` (`--tcp-port 5003`). Gõ `/list` để xác nhận các peer tự tìm thấy nhau; thử `/status away` ở `Duc` rồi kiểm tra lại `/list`.
+2. Tại `Nhan`, gõ `/chat Duc` và gõ dở một câu (chưa nhấn Enter); từ `Duc` gửi tin nhắn sang $\rightarrow$ tin nhắn hiển thị phía trên, nội dung đang gõ của `Nhan` vẫn giữ nguyên.
+3. Từ `Huan`, gõ `/chat Nhan` và gửi tin nhắn $\rightarrow$ `Nhan` hiện thông báo có tin chưa đọc; gõ `/chat Huan` để xem tin và đặt số chưa đọc về `0`.
+
+### Kịch bản 2: Gửi tệp song song với chat & kiểm tra xử lý lỗi
+1. Trong phòng chat với `Duc`, gõ `/send README.md` (hoặc một tệp dung lượng lớn để xem `%` tiến độ) và tiếp tục nhắn tin qua lại $\rightarrow$ chat vẫn hoạt động bình thường, tệp nhận nằm đúng trong thư mục `downloads/` (gửi lần 2 sẽ tự lưu thành `README_1.md`).
+2. Thử gõ lệnh sai (`/abc`), gửi tệp không tồn tại (`/send khong_ton_tai.bin`), hoặc gõ `/quit` ở bên `Duc` $\rightarrow$ ứng dụng báo lỗi gọn gàng không bị crash, tự xóa file tạm `.part` nếu đang truyền dở, và báo `Duc` offline sau tối đa 10 giây.

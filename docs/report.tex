@@ -60,7 +60,8 @@
 	showspaces=false,                
 	showstringspaces=false,
 	showtabs=false,                  
-	tabsize=2
+	tabsize=2,
+	escapeinside={(*@}{@*)}
 }
 \lstset{style=mystyle}
 
@@ -175,9 +176,9 @@
 	\subsection{Mục tiêu}
 	Đề tài xây dựng một ứng dụng dòng lệnh (CLI) cho phép các máy trong cùng mạng LAN:
 	\begin{itemize}
-		\item tự tìm thấy nhau mà không cần máy chủ trung gian (mô hình ngang hàng, peer-to-peer),
-		\item trò chuyện với nhiều người cùng lúc, có đếm tin chưa đọc và xem lại lịch sử,
-		\item gửi và nhận tập tin, có thanh tiến trình.
+		\item Tự tìm thấy nhau mà không cần máy chủ trung gian (mô hình ngang hàng, peer-to-peer),
+		\item Trò chuyện với nhiều người cùng lúc, có đếm tin chưa đọc và xem lại lịch sử,
+		\item Gửi và nhận tập tin, có thanh tiến trình.
 	\end{itemize}
 	Chương trình viết bằng Python 3.10 trở lên, chỉ dùng thư viện chuẩn (\code{socket}, \code{threading}, \code{struct}, \code{json}). Thư viện \code{prompt\_toolkit} là tùy chọn, dùng để hiển thị dòng nhập và thanh tiến trình đẹp hơn.
 	
@@ -200,13 +201,15 @@
 			\hline
 			\code{/send <đường dẫn>} & Gửi tập tin cho người đang chat \\
 			\hline
-			\code{/leave} & Rời phòng chat hiện tại (kết nối vẫn giữ, tin đến sẽ là chưa đọc) \\
+			\code{/leave} & Đóng cuộc trò chuyện hiện tại (gửi khung \code{BYE} và đóng socket phiên chat đó) \\
 			\hline
 			\code{/status online|away} & Đổi trạng thái hiển thị \\
 			\hline
 			\code{/history [tên]} & Xem lịch sử tin nhắn \\
 			\hline
-			\code{/help}, \code{/quit} & Xem trợ giúp, thoát chương trình \\
+			\code{/help} & Xem trợ giúp \\
+			\hline
+			\code{/quit} & Thoát chương trình \\
 			\hline
 		\end{tabularx}
 		\caption{Danh sách các lệnh người dùng hỗ trợ}
@@ -216,11 +219,14 @@
 	\subsection{Cách chạy}
 	\begin{lstlisting}[language=bash, caption={Lệnh cài đặt thư viện tùy chọn và khởi chạy ứng dụng}]
 		python -m pip install -r requirements.txt
-		python main.py --name A --tcp-port 5001
-		python main.py --name B --tcp-port 5002
+		python main.py --name (*@<Tên bạn>@*) --tcp-port 5001
 	\end{lstlisting}
-	Muốn thử nhiều tiến trình trên cùng một máy, thêm tham số \code{-\/-broadcast-ip 127.255.255.255}.
-	
+	Có thể mở nhiều terminal trên cùng một máy với các cổng \code{-{}-tcp-port} khác nhau để thử nghiệm trực tiếp. Ví dụ:
+	\begin{lstlisting}[language=bash, caption={Mở nhiều terminal trên cùng một máy}]
+		python main.py --name (*@<Tên bạn 1>@*) --tcp-port 5001
+		python main.py --name (*@<Tên bạn 2>@*) --tcp-port 5002
+	\end{lstlisting}
+	Ứng dụng có cơ chế tự động kiểm tra tính khả dụng của cổng TCP khi khởi động; nếu cổng được chọn đang bận (ví dụ chạy nhiều tiến trình trên cùng một máy mà bị trùng cổng), chương trình sẽ tự động chuyển sang cổng rảnh tiếp theo.
 	% ------------------------------------------------------------------------------
 	% SECTION 2: KIẾN TRÚC
 	% ------------------------------------------------------------------------------
@@ -303,11 +309,11 @@
 	\end{enumerate}
 	
 	\subsubsection{Gửi tập tin}
-	Mỗi lần gửi tập tin dùng một kết nối TCP \emph{riêng}, tách khỏi kết nối chat, để việc gửi tệp lớn không làm nghẽn tin nhắn.
+	Mỗi lần gửi tập tin dùng một kết nối TCP \emph{riêng}, tách khỏi kết nối chat, để việc gửi tệp lớn không làm nghẽn tin nhắn (giới hạn tối đa \textbf{10 GiB} mỗi tệp).
 	\begin{enumerate}
 		\item Bên gửi kết nối tới bên nhận, gửi khung \code{INTRO} với \code{channel = file}. Bên nhận trả lại \code{INTRO}.
 		\item Bên gửi gửi khung \code{FILE} (tên tệp, kích thước), tiếp theo là nội dung tệp chia thành các khối 64 KiB.
-		\item Bên nhận ghi vào tệp tạm, khi nhận đủ thì đổi tên thành tên cuối cùng trong thư mục \code{storage/downloads/}.
+		\item Bên nhận ghi vào tệp tạm \code{.part} riêng cho từng lượt, chuẩn hóa tên tệp theo quy tắc Windows và tự động đánh số \code{\_1}, \code{\_2}, \ldots{} nếu trùng tên; khi nhận đủ thì đổi tên thành tệp chính thức trong thư mục \code{downloads/} (nếu truyền lỗi hoặc người dùng gõ \code{/quit}, tệp tạm \code{.part} sẽ được xóa tự động).
 	\end{enumerate}
 	
 	\subsubsection{Tin nhắn nhanh}
@@ -381,6 +387,8 @@
 			\code{send\_lock} (mỗi socket) & Hai luồng cùng gửi trên một socket không bị lẫn khung vào nhau \\
 			\hline
 			\code{TransferManager.\_lock} & Danh sách luồng và socket truyền tệp \\
+			\hline
+			\code{Console.\_lock} & Đầu ra màn hình console để các luồng nhận tin và thanh tiến trình không in đè lên nhau \\
 			\hline
 			\code{threading.Event} & Cờ dừng của \code{TCPServer}, \code{UDPListener}, \code{UDPBroadcaster} và cờ hủy truyền tệp \\
 			\hline
@@ -585,6 +593,16 @@
 	
 	\textbf{Giải pháp:} Tin của C được lưu và tính vào số tin chưa đọc. Chương trình chỉ in một dòng thông báo kèm gợi ý \code{/chat C}. Khi chuyển sang phòng của C, số chưa đọc được đặt về 0 và 5 tin gần nhất được in ra.
 	
+	\subsubsection{Hiển thị tin nhắn và thanh tiến trình khi người dùng đang gõ phím}
+	\textbf{Vấn đề:} Giao diện dòng lệnh không có khung nhập tách biệt; nếu luồng nhận tin hoặc luồng truyền tệp in thẳng ra màn hình trong lúc người dùng đang gõ dở câu chữ tại dấu nhắc \code{> }, nội dung đang gõ sẽ bị cắt ngang hoặc ghi đè.
+	
+	\textbf{Giải pháp:}
+	\begin{itemize}
+		\item Khi có thư viện \code{prompt\_toolkit}, chương trình kết hợp \code{PromptSession} với ngữ cảnh \code{patch\_stdout()}: mọi thông báo và tin nhắn mới đến đều được chèn phía trên dòng nhập, sau đó tự động vẽ lại dấu nhắc \code{> } cùng toàn bộ phần chữ người dùng đang gõ dở; thanh tiến trình gửi/nhận tệp được cập nhật liên tục bên dưới mà không làm gián đoạn việc nhập liệu.
+		\item Mọi thao tác in ra màn hình trong lớp \code{Console} đều đi qua khóa \code{Console.\_lock} (tự động xóa dòng tiến trình cũ trước khi in dòng thông báo mới), đảm bảo hai luồng không bao giờ in chồng chéo lên nhau.
+		\item Nếu môi trường chưa cài đặt \code{prompt\_toolkit}, ứng dụng tự động chuyển sang chế độ nhập chuẩn (\code{input()}) kèm mã ANSI xóa dòng nhập lặp, vẫn truyền tệp bình thường và in thông báo kết quả cuối cùng.
+	\end{itemize}
+	
 	% ------------------------------------------------------------------------------
 	% SECTION 6: MINH CHỨNG BẰNG WIRESHARK
 	% ------------------------------------------------------------------------------
@@ -623,48 +641,5 @@
 	\end{enumerate}
 	Ngay sau đó, ở tầng ứng dụng, gói 12511 mang khung \code{CHAT\_REQ} do máy Nhann gửi và gói 12512 mang khung \code{CHAT\_RESP} với \code{status = accept} do máy Long trả lời, đúng như mô tả ở Mục~\ref{subsubsec:open_chat}. Wireshark hiển thị số thứ tự tương đối, nên số trong ảnh nhỏ hơn số thực tế trong gói.
 	
-	% ------------------------------------------------------------------------------
-	% SECTION 7: KẾT LUẬN VÀ HẠN CHẾ
-	% ------------------------------------------------------------------------------
-	\section{Kết luận và hạn chế}
-	
-	\subsection{Kết quả}
-	Ứng dụng đáp ứng các yêu cầu của đề tài: tự phát hiện bạn bè trong LAN, chat nhiều người, và gửi nhận tập tin có thanh tiến trình.
-	
-	\subsection{Hạn chế}
-	\begin{itemize}
-		\item Giao thức chưa có khung xác nhận (ACK). Thông báo gửi 100\% nghĩa là dữ liệu đã gửi qua socket, chưa chắc bên nhận đã lưu xong.
-		\item Lời mời chat luôn được chấp nhận tự động, người nhận chưa có bước đồng ý hoặc từ chối. \code{TCPServer} đã hỗ trợ sẵn cơ chế này nhưng chưa nối vào giao diện.
-		\item Dữ liệu không được mã hóa và người dùng không được xác thực. Phù hợp mạng LAN tin cậy.
-		\item Việc dò các card mạng bằng lệnh \code{ipconfig} chỉ áp dụng trên Windows. Trên hệ điều hành khác chương trình dùng cách dự phòng đơn giản hơn.
-	\end{itemize}
-	
-	\subsection{Hướng phát triển}
-	Thêm khung ACK cho tin nhắn và tệp, bước đồng ý hoặc từ chối lời mời chat, mã hóa nội dung truyền, và giao diện đồ họa (nhờ phần xử lý đã tách khỏi phần giao diện, chỉ cần viết thêm một lớp giao diện mới).
-	
-	% ------------------------------------------------------------------------------
-	% REFERENCES
-	% ------------------------------------------------------------------------------
-	\newpage
-	\begin{thebibliography}{99}
-		\bibitem{python_socket} 
-		Python Software Foundation, 
-		\textit{Socket --- Low-level networking interface}, Python 3 Documentation, 2026.\\
-		\url{https://docs.python.org/3/library/socket.html}
-		
-		\bibitem{kurose_ross} 
-		James F. Kurose and Keith W. Ross, 
-		\textit{Computer Networking: A Top-Down Approach}, 8th Edition, Pearson, 2021.
-		
-		\bibitem{rfc_tcp} 
-		Information Sciences Institute, University of Southern California, 
-		\textit{Transmission Control Protocol (RFC 793)}, IETF, 1981.\\
-		\url{https://datatracker.ietf.org/doc/html/rfc793}
-		
-		\bibitem{rfc_udp} 
-		David P. Reed, 
-		\textit{User Datagram Protocol (RFC 768)}, IETF, 1980.\\
-		\url{https://datatracker.ietf.org/doc/html/rfc768}
-	\end{thebibliography}
 	
 \end{document}

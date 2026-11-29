@@ -50,11 +50,17 @@ def get_broadcast_interfaces(primary_ip: str = "") -> list:
                     interfaces.add((ip, DEFAULT_BROADCAST_IP))
         except OSError:
             pass
-    if primary_ip and primary_ip not in ("255.255.255.255", "127.255.255.255"):
+    if primary_ip and primary_ip != "255.255.255.255":
         if primary_ip.startswith("127."):
             interfaces = {("127.0.0.1", primary_ip)}
         else:
             interfaces = {(ip, primary_ip) for ip, _ in interfaces}
+            if not interfaces:
+                interfaces.add(("0.0.0.0", primary_ip))
+    else:
+        # Always include loopback broadcast so multiple local instances discover each other
+        # even when offline or when a Wi-Fi adapter does not loop back broadcasts.
+        interfaces.add(("127.0.0.1", "127.255.255.255"))
     return sorted(interfaces)
 
 

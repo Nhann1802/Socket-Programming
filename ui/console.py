@@ -96,7 +96,7 @@ class Console:
         Console.write_line("  /list                    : Xem danh sách bạn bè online & tin chưa đọc")
         Console.write_line("  /chat <số|tên|port>      : Mở hoặc chuyển đổi phòng chat (Ví dụ: /chat 1)")
         Console.write_line("  /send <đường_dẫn_tệp>    : Gửi tệp tới bạn đang chat")
-        Console.write_line("  /leave                   : Rời phòng chat hiện tại (tin mới sẽ là chưa đọc)")
+        Console.write_line("  /leave                   : Đóng cuộc trò chuyện hiện tại")
         Console.write_line("  /status <online|away>    : Đổi trạng thái hiển thị của bạn")
         Console.write_line("  /history [tên]           : Xem lịch sử tin nhắn với bạn bè")
         Console.write_line("  /help                    : Xem danh sách hướng dẫn lệnh")

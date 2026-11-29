@@ -266,14 +266,13 @@ class CLI:
         )
 
     def cmd_leave(self, cmd):
-        chat_mgr = self.app.chat_mgr
-
-        cur_partner = chat_mgr.get_active_partner()
-        if cur_partner:
-            chat_mgr.set_active_partner(None)
-            Console.info(
-                f"Đã rời phòng chat với [{cur_partner}]. Kết nối vẫn được duy trì ngầm, các tin nhắn đến sẽ được lưu vào Chưa đọc."
-            )
+        closed_sess = self.app.leave_active_chat()
+        if closed_sess:
+            partner = closed_sess["name"]
+            p_ip = closed_sess.get("ip", "")
+            p_port = closed_sess.get("port", 0)
+            loc = f" ({p_ip}:{p_port})" if p_ip and p_port > 0 else ""
+            Console.info(f"Đã đóng cuộc trò chuyện với [{partner}]{loc}.")
         else:
             Console.warning("Hiện tại bạn chưa ở trong phòng chat nào.")
 

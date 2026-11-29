@@ -51,8 +51,19 @@ class ChatApp:
 
     def on_peer_removed(self, peer):
         Console.warning(f"[{peer.name}] ({peer.ip}:{peer.tcp_port}) đã rời mạng (offline).")
-        # Dọn dẹp session chat nếu peer này thoát
-        self.chat_mgr.remove_session(target=(peer.ip, peer.tcp_port))
+        # Dọn dẹp session chat và đóng socket tương ứng nếu peer này thoát/timeout
+        removed = self.chat_mgr.remove_session(target=(peer.ip, peer.tcp_port))
+        if removed:
+            sock = removed.get("sock")
+            if sock:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                try:
+                    sock.close()
+                except OSError:
+                    pass
 
     def handle_transfer_progress(self, progress):
         self.progress_display.update(progress)
@@ -113,8 +124,8 @@ class ChatApp:
                 break
 
         # Chỉ xóa đúng session của socket này (tránh xóa nhầm người trùng tên khác)
-        self.chat_mgr.remove_session(sock=sock)
-        if not left_announced:
+        removed = self.chat_mgr.remove_session(sock=sock)
+        if not left_announced and removed is not None and self.running:
             Console.info(f"Kết nối với [{display_tag}] đã đóng.")
 
         try:
@@ -261,7 +272,7 @@ class ChatApp:
                     daemon=True,
                 ).start()
                 Console.success(
-                    f"Đã kết nối với [{remote_name}] ({target_ip}:{target_port}). Nhập tin nhắn để chat, /send <file> để gửi tệp, /leave để rời phòng."
+                    f"Đã kết nối với [{remote_name}] ({target_ip}:{target_port}). Nhập tin nhắn để chat, /send <file> để gửi tệp, /leave để đóng chat."
                 )
                 # Hiển thị 5 tin nhắn gần nhất nếu đã từng chat trước đó
                 history = self.msg_mgr.get_history((target_ip, target_port))
@@ -274,6 +285,33 @@ class ChatApp:
                 Console.warning(f"Không thể kết nối với [{target_name}].")
         except Exception as e:
             Console.error(f"Kết nối thất bại tới [{target_name}]: {e}")
+
+    # Đóng phiên trò chuyện hiện tại khi gõ /leave
+    def leave_active_chat(self):
+        active_sess = self.chat_mgr.get_active_session()
+        if not active_sess:
+            return None
+
+        sock = active_sess["sock"]
+        send_lock = active_sess["send_lock"]
+        # Xóa session khỏi ChatManager trước để luồng nhận không in trùng thông báo đóng kết nối
+        self.chat_mgr.remove_session(sock=sock)
+
+        try:
+            send_frame(sock, {"type": FrameType.BYE}, b"", send_lock=send_lock)
+        except Exception:
+            pass
+
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+        return active_sess
 
     # Dọn dẹp khi thoát
     def shutdown(self):

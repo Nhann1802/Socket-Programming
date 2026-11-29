@@ -6,7 +6,7 @@ CÁC LỆNH SỬ DỤNG TRONG CHƯƠNG TRÌNH:
 - /chat <tên|port|ip:port> : Mở hoặc chuyển đổi tiêu điểm chat sang bạn đó
 - /send <đường_dẫn_file>   : Gửi file tới người đang chat (Ví dụ: /send README.md)
                              File nhận sẽ tự động lưu vào thư mục: downloads/
-- /leave                   : Rời phòng chat hiện tại (tin nhắn đến sau đó sẽ là Chưa đọc)
+- /leave                   : Đóng cuộc trò chuyện hiện tại
 - /status <online|away>    : Đổi trạng thái hiển thị của bạn
 - /history [tên_bạn]       : Xem lịch sử tin nhắn
 - /help                    : Hiển thị bảng trợ giúp lệnh

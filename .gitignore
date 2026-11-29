@@ -60,3 +60,4 @@ storage/server_root/*
 !storage/server_root/.gitkeep
 storage/client_workspace/*
 !storage/client_workspace/.gitkeep
+yeucau/
